@@ -117,7 +117,7 @@ li { margin: 3px 0; }
   <tr><td>user-management</td><td>5: log in, log out, login errors</td><td>8: login and token, managing users</td></tr>
   <tr><td>inventory</td><td>1: pick an item</td><td>1: stock codes and quantities</td></tr>
 </table>
-<p>Total: 31 tests (11 UI, 20 API), or 53 when the UI tests run in all three browsers.</p>
+<p>Total: 31 tests (11 UI, 20 API), or 53 when the UI tests run in all three browsers. Before the shop tests, a <b>shop is ready</b> check waits up to 5 minutes for the shop, and reports count it as one more test.</p>
 
 <h2>Addresses</h2>
 <table>
@@ -143,6 +143,7 @@ li { margin: 3px 0; }
       _shared/               <i>not a module: used by all shop modules</i>
         service.config.ts    <i>addresses for each environment, and login</i>
         fixtures.ts          <i>logs in and shares the login</i>
+        ready.setup.ts       <i>waits until the shop is up, before its tests</i>
         LoginPage.ts, AuthApi.ts
       user-management/       <i>module</i>
         service.config.ts    <i>optional: only what differs from _shared</i>
@@ -275,7 +276,7 @@ li { margin: 3px 0; }
   <tr><td><code>localhost:8080</code> does not open</td><td>Jenkins is not running. Start <code>D:\DevTools\start-jenkins.cmd</code></td></tr>
   <tr><td>The noVNC page does not open or disconnects</td><td>It works only during a watch run. Start a new one, and open the link when it is printed</td></tr>
   <tr><td>The noVNC screen stays black</td><td>No browser is open at that moment. If it stays black, look at the output: the tests may be failing before they open a page</td></tr>
-  <tr><td>&ldquo;The shared shop login should work&rdquo;, with 401</td><td>The shop is refusing its public demo login. It happened just before 14:30 and 17:30 on 27 December 2026, probably while the shop reset its data. Wait a few minutes and run again</td></tr>
+  <tr><td>&ldquo;shop is ready&rdquo; fails, and other tests did not run</td><td>The practice shop was down for more than 5 minutes, or it refuses its demo login. Its server has short breaks. Run the tests again later</td></tr>
   <tr><td>&ldquo;Unknown TEST_ENV&rdquo;</td><td>The environment name is wrong. Use <code>qa</code> or <code>staging</code></td></tr>
   <tr><td>&ldquo;Executable doesn't exist&rdquo;</td><td>The Playwright versions in <code>package.json</code> and the <code>Dockerfile</code> are different. Make them the same</td></tr>
   <tr><td>A Jenkins build has no Allure icon</td><td>Builds 1 and 2 are older than the Allure setup. For a newer build, look for <code>[Allure]</code> in its Console Output</td></tr>

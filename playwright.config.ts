@@ -9,8 +9,10 @@ const servicesDir = path.join(__dirname, 'services');
 const foldersIn = (dir: string) => fs.readdirSync(dir, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && !entry.name.startsWith('_'))
   .map(entry => entry.name);
-const modules = foldersIn(servicesDir).flatMap(application =>
+const applications = foldersIn(servicesDir);
+const modules = applications.flatMap(application =>
   foldersIn(path.join(servicesDir, application)).map(module => ({
+    application,
     name: `${application}-${module}`,
     dir: path.join(servicesDir, application, module),
     sharedDir: path.join(servicesDir, application, '_shared'),
@@ -27,6 +29,10 @@ const loadServiceConfig = (dir: string): ServiceConfig => {
   const file = path.join(dir, 'service.config.ts');
   return fs.existsSync(file) ? require(file) : {};
 };
+
+/* Applications with a check in _shared/ready.setup.ts, which runs before all tests of that application. */
+const withReadyCheck = applications.filter(application =>
+  fs.existsSync(path.join(servicesDir, application, '_shared', 'ready.setup.ts')));
 
 /* UI tests use Chromium locally. CI, or ALL_BROWSERS=1, adds Firefox and WebKit. */
 const allBrowsers = !!process.env.CI || process.env.ALL_BROWSERS === '1';
@@ -79,23 +85,31 @@ export default defineConfig({
   },
 
   /* Created from the folders: shop-product-catalog-ui, shop-product-catalog-api, ... */
-  projects: modules.flatMap(({ name, dir, sharedDir }) => {
-    const ui = path.join(dir, 'ui');
-    const api = path.join(dir, 'api');
-    const shared = loadServiceConfig(sharedDir);
-    const own = loadServiceConfig(dir);
-    const config: ServiceConfig = {
-      default: { ...shared.default, ...own.default },
-      apiUse: { ...shared.apiUse, ...own.apiUse },
-    };
-    const serviceUse = { ...config.default, ...envUse };
-    return [
-      { name: `${name}-api`, testDir: api, use: { ...config.default, ...config.apiUse, ...envUse } },
-      { name: `${name}-ui`, testDir: ui, use: { ...devices['Desktop Chrome'], ...serviceUse } },
-      ...(allBrowsers ? [
-        { name: `${name}-ui-firefox`, testDir: ui, use: { ...devices['Desktop Firefox'], ...serviceUse } },
-        { name: `${name}-ui-webkit`, testDir: ui, use: { ...devices['Desktop Safari'], ...serviceUse } },
-      ] : []),
-    ];
-  }),
+  projects: [
+    ...withReadyCheck.map(application => ({
+      name: `${application}-ready`,
+      testDir: path.join(servicesDir, application, '_shared'),
+      testMatch: 'ready.setup.ts',
+    })),
+    ...modules.flatMap(({ application, name, dir, sharedDir }) => {
+      const ui = path.join(dir, 'ui');
+      const api = path.join(dir, 'api');
+      const shared = loadServiceConfig(sharedDir);
+      const own = loadServiceConfig(dir);
+      const config: ServiceConfig = {
+        default: { ...shared.default, ...own.default },
+        apiUse: { ...shared.apiUse, ...own.apiUse },
+      };
+      const serviceUse = { ...config.default, ...envUse };
+      const dependencies = withReadyCheck.includes(application) ? [`${application}-ready`] : [];
+      return [
+        { name: `${name}-api`, testDir: api, dependencies, use: { ...config.default, ...config.apiUse, ...envUse } },
+        { name: `${name}-ui`, testDir: ui, dependencies, use: { ...devices['Desktop Chrome'], ...serviceUse } },
+        ...(allBrowsers ? [
+          { name: `${name}-ui-firefox`, testDir: ui, dependencies, use: { ...devices['Desktop Firefox'], ...serviceUse } },
+          { name: `${name}-ui-webkit`, testDir: ui, dependencies, use: { ...devices['Desktop Safari'], ...serviceUse } },
+        ] : []),
+      ];
+    }),
+  ],
 });
