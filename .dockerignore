@@ -1,0 +1,9 @@
+node_modules
+.git
+.env
+docs
+allure-report
+allure-results
+playwright-report
+test-results
+results.xml

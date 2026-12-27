@@ -1,0 +1,39 @@
+# docker compose run --rm tests                       all tests, headless
+# docker compose run --rm tests services/warehouse/   one application
+# docker compose run --rm --service-ports watch       headed, shown at http://localhost:6080/vnc.html
+name: playwright-framework
+
+services:
+  tests: &tests
+    build: .
+    image: playwright-framework
+    init: true
+    ipc: host # Chromium can crash without enough shared memory
+    volumes:
+      - .:/output # the reports are copied back to the project folder
+    environment: &env
+      # Passed on only when they are set on your PC or in Jenkins.
+      CI:
+      TEST_ENV:
+      ALL_BROWSERS:
+      SCREENSHOT:
+      VIDEO:
+      TRACE:
+      SHOP_USERNAME:
+      SHOP_PASSWORD:
+      SHOP_ADMIN_USERNAME:
+      SHOP_ADMIN_PASSWORD:
+      WAREHOUSE_USERNAME:
+      WAREHOUSE_PASSWORD:
+      PLAYWRIGHT_JUNIT_OUTPUT_FILE:
+      PLAYWRIGHT_HTML_OPEN: never
+
+  watch:
+    <<: *tests
+    ports:
+      - "127.0.0.1:6080:6080" # only this PC can open it
+    environment:
+      <<: *env
+      WATCH: "1"
+      WATCH_DELAY: ${WATCH_DELAY:-15}
+      SLOW_MO: ${SLOW_MO:-500}

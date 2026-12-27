@@ -1,0 +1,24 @@
+{
+  "name": "playwright-framework",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('allure-results',{recursive:true,force:true})\"",
+    "test": "npm run clean && playwright test",
+    "report": "allure generate allure-results --clean --open",
+    "docker:test": "docker compose run --rm --build tests",
+    "docker:watch": "docker compose run --rm --build --service-ports watch",
+    "docs": "node docs/make-pdf.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "allure": "^3.34.1",
+    "allure-playwright": "^3.16.0"
+  }
+}

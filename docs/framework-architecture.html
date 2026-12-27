@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playwright Framework Architecture</title>
+<style>
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.5 "Segoe UI", sans-serif; color: #1f2933; margin: 0; }
+h1 { font-size: 23pt; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 14.5pt; color: #0b4f6c; margin: 22px 0 8px; break-after: avoid; }
+h2.page { break-before: page; margin-top: 0; }
+p { margin: 7px 0; }
+code, pre { font-family: Consolas, monospace; font-size: 9.3pt; }
+pre { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 10px 14px; margin: 0; line-height: 1.42; break-inside: avoid; }
+pre i { color: #52606d; font-style: normal; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; break-inside: avoid; }
+th { background: #e8f1f8; text-align: left; }
+th, td { padding: 5px 9px; border-bottom: 1px solid #cbd5e1; vertical-align: top; }
+ol { margin: 6px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+.fig { break-inside: avoid; }
+.row { display: flex; gap: 12px; }
+.row > * { flex: 1; }
+.box { border: 1.5px solid #0b4f6c; border-radius: 5px; padding: 7px 12px; background: #e8f1f8; }
+.box.yellow { border-color: #b7791f; background: #fdf3e0; }
+.box.green { border-color: #2f855a; background: #e6f4ea; }
+.group { border: 1.5px solid #64748b; border-radius: 6px; padding: 10px; }
+.group > b { font-size: 12pt; }
+.group .box { font-size: 9.6pt; line-height: 1.4; padding: 6px 9px; margin-top: 8px; }
+.shop { flex: 2.3; }
+.modules { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.down { text-align: center; color: #475569; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<h1>Playwright Framework Architecture</h1>
+<p>This practice framework tests several web applications, through the browser and through their APIs, from one project. It uses Playwright and TypeScript, and runs in Docker, so the tests behave the same on a laptop and in Jenkins. Updated 27 December 2026.</p>
+
+<h2>The whole picture</h2>
+<div class="fig">
+  <div class="row">
+    <div class="box yellow"><b>Laptop</b><br><code>npm run docker:test</code></div>
+    <div class="box yellow"><b>Jenkins</b><br>Build with Parameters</div>
+    <div class="box yellow"><b>GitHub Actions</b><br>Ready, not used yet</div>
+  </div>
+  <div class="down">&#9660; start the same container</div>
+  <div class="group">
+    <b>Docker container</b>
+    <div class="row">
+      <div class="box"><b>Playwright and the tests</b><br>Finds every application and module, logs in once, and runs the tests</div>
+      <div class="box"><b>Chromium, Firefox, WebKit</b><br>Hidden in a normal run. API tests need no browser</div>
+      <div class="box green"><b>noVNC</b><br>Only in a watch run: shows the browser live in a browser tab</div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="down">&#9660; test</div>
+    <div class="down">&#9660; save</div>
+  </div>
+  <div class="row">
+    <div class="box"><b>Applications</b><br>shop and warehouse, website and API</div>
+    <div class="box yellow"><b>Reports</b><br>Allure and Playwright, on the laptop and in Jenkins</div>
+  </div>
+</div>
+
+<h2>Where to find things</h2>
+<table>
+  <tr><th style="width:26%">What</th><th>Where</th></tr>
+  <tr><td>Project</td><td><code>D:\Projects\playwright-framework</code></td></tr>
+  <tr><td>Jenkins job</td><td><code>http://localhost:8080/job/playwright-framework/</code></td></tr>
+  <tr><td>Live browser (noVNC)</td><td><code>http://localhost:6080/vnc.html?autoconnect=1&amp;resize=scale</code>, during a watch run</td></tr>
+  <tr><td>Allure report</td><td>The Allure icon next to a Jenkins build, or <code>npm run report</code> on the laptop</td></tr>
+</table>
+
+<h2>After a PC restart</h2>
+<ol>
+  <li>Open <b>Docker Desktop</b> and wait until its engine is running. No sign-in is needed.</li>
+  <li>To use Jenkins, run <code>D:\DevTools\start-jenkins.cmd</code> and keep its window open.</li>
+</ol>
+
+<h2 class="page">Applications and modules</h2>
+<div class="fig">
+  <div class="row">
+    <div class="group shop">
+      <b>shop</b>
+      <div class="box green"><b>_shared</b>: one login for all shop modules<br>Addresses and login, LoginPage, AuthApi, shared fixtures</div>
+      <div class="modules">
+        <div class="box"><b>categories</b><br>CategoryPage, CategoriesApi</div>
+        <div class="box"><b>product-catalog</b><br>ProductsPage, ProductsApi</div>
+        <div class="box"><b>shopping-cart</b><br>ProductPage, CartPage, CartApi</div>
+        <div class="box"><b>user-management</b><br>AccountPage, UsersApi</div>
+      </div>
+    </div>
+    <div class="group">
+      <b>warehouse</b>
+      <div class="box green"><b>_shared</b>: its own login<br>Addresses and login, LoginPage, shared fixtures</div>
+      <div class="box"><b>inventory</b><br>InventoryPage, StockApi</div>
+    </div>
+  </div>
+</div>
+<table>
+  <tr><th style="width:20%">Part</th><th>Its job</th></tr>
+  <tr><td>Page object</td><td>Knows <i>how</i> to use one page: where the buttons are and how to click them</td></tr>
+  <tr><td>API client</td><td>Knows <i>how</i> to call one API: addresses, methods and data</td></tr>
+  <tr><td>Fixtures</td><td>Create the page objects, API clients and test data that a test asks for by name</td></tr>
+  <tr><td>Test (spec file)</td><td>Says <i>what</i> should happen, and checks it</td></tr>
+</table>
+<p>If a button or address changes, only one file needs fixing. Every module uses the <code>_shared</code> folder of its own application. Applications never import from each other.</p>
+
+<h2>What is tested</h2>
+<table>
+  <tr><th style="width:22%">Module</th><th>UI tests</th><th>API tests</th></tr>
+  <tr><td>categories</td><td>1: open a category from the menu</td><td>1: category list</td></tr>
+  <tr><td>product-catalog</td><td>2: search, sort by price</td><td>5: details, search, sort, not found</td></tr>
+  <tr><td>shopping-cart</td><td>2: add a product, cart total</td><td>5: add, change, remove, delete</td></tr>
+  <tr><td>user-management</td><td>5: log in, log out, login errors</td><td>8: login and token, managing users</td></tr>
+  <tr><td>inventory</td><td>1: pick an item</td><td>1: stock codes and quantities</td></tr>
+</table>
+<p>Total: 31 tests (11 UI, 20 API), or 53 when the UI tests run in all three browsers.</p>
+
+<h2>Addresses</h2>
+<table>
+  <tr><th style="width:22%">Application</th><th>Website</th><th>API</th></tr>
+  <tr><td>shop</td><td>https://practicesoftwaretesting.com/</td><td>https://api.practicesoftwaretesting.com/</td></tr>
+  <tr><td>warehouse</td><td>https://www.saucedemo.com/</td><td>https://dummyjson.com/</td></tr>
+</table>
+<p>These are public practice sites, so they can change or stop working at any time. Both environments, <code>qa</code> and <code>staging</code>, use these addresses for now.</p>
+
+<h2 class="page">Folder structure</h2>
+<pre>playwright-framework/
+  playwright.config.ts       <i>shared settings, projects and reporters</i>
+  package.json               <i>npm commands and packages</i>
+  Dockerfile                 <i>the image: Playwright, browsers and noVNC</i>
+  docker-compose.yml         <i>two ways to run: tests and watch</i>
+  docker/run-tests.sh        <i>runs inside the container, and starts noVNC</i>
+  .github/workflows/         <i>GitHub Actions pipeline</i>
+  docs/                      <i>this document, its HTML source and make-pdf.js</i>
+  services/
+    _shared/environment.ts   <i>the environments: qa and staging</i>
+    shop/                    <i>application</i>
+      _shared/               <i>not a module: used by all shop modules</i>
+        service.config.ts    <i>addresses for each environment, and login</i>
+        fixtures.ts          <i>logs in and shares the login</i>
+        LoginPage.ts, AuthApi.ts
+      user-management/       <i>module</i>
+        service.config.ts    <i>optional: only what differs from _shared</i>
+        fixtures.ts          <i>page objects, API clients and test data</i>
+        pages/  clients/     <i>page objects and API clients</i>
+        ui/  api/            <i>browser tests and API tests</i>
+      categories/  product-catalog/  shopping-cart/
+    warehouse/               <i>application, same layout</i>
+      _shared/  inventory/</pre>
+<p>The main config makes projects from these folders, such as <code>shop-shopping-cart-ui</code> and <code>shop-shopping-cart-api</code>. The folders <code>allure-results</code>, <code>allure-report</code>, <code>playwright-report</code> and <code>test-results</code> are only output.</p>
+
+<h2>How the shared login works</h2>
+<table>
+  <tr><th style="width:17%"></th><th>shop</th><th>warehouse</th></tr>
+  <tr><td>Login details</td><td><code>SHOP_USERNAME</code>, <code>SHOP_PASSWORD</code></td><td><code>WAREHOUSE_USERNAME</code>, <code>WAREHOUSE_PASSWORD</code></td></tr>
+  <tr><td>Logging in</td><td>Once per worker, through the API. A new token is made after 4 minutes, because it expires after 5</td><td>Once per worker, on the website. The session is saved and used again</td></tr>
+  <tr><td>UI tests</td><td colspan="2">The browser opens already logged in</td></tr>
+  <tr><td>API tests</td><td><code>apiRequest</code> sends the token with every request</td><td>The practice API needs no login</td></tr>
+</table>
+<ol>
+  <li>If a variable is not set, the public demo login of the practice site is used.</li>
+  <li>A test that needs a guest uses <code>test.use({ loggedIn: false })</code>. The login tests do this.</li>
+  <li>Managing test users needs more rights, so <code>user-management</code> also uses an admin login (<code>SHOP_ADMIN_USERNAME</code>, <code>SHOP_ADMIN_PASSWORD</code>).</li>
+</ol>
+
+<h2 class="page">Running the tests on a laptop</h2>
+<table>
+  <tr><th style="width:56%">Command</th><th>What it does</th></tr>
+  <tr><td><code>npm run docker:test</code></td><td>Runs everything in Docker</td></tr>
+  <tr><td><code>npm run docker:test -- services/shop/</code></td><td>Runs one application</td></tr>
+  <tr><td><code>npm run docker:test -- services/shop/categories/</code></td><td>Runs one module</td></tr>
+  <tr><td><code>npm run docker:watch -- services/shop/</code></td><td>Runs the UI tests and shows them live</td></tr>
+  <tr><td><code>$env:ALL_BROWSERS=1; npm run docker:test</code></td><td>Adds Firefox and WebKit</td></tr>
+  <tr><td><code>$env:TEST_ENV='staging'; npm run docker:test</code></td><td>Tests staging instead of qa</td></tr>
+  <tr><td><code>npm run report</code></td><td>Creates and opens the Allure report</td></tr>
+  <tr><td><code>npx playwright show-report</code></td><td>Opens the Playwright report</td></tr>
+  <tr><td><code>npm test</code></td><td>Runs everything without Docker</td></tr>
+  <tr><td><code>npm run docs</code></td><td>Makes this PDF again from its HTML source</td></tr>
+</table>
+<p>The commands are for PowerShell. A variable set with <code>$env:</code> stays on until the terminal is closed. Docker runs copy their reports into the project folder and replace the old ones.</p>
+
+<h2>Choosing the environment</h2>
+<table>
+  <tr><th style="width:30%"><code>TEST_ENV</code></th><th>What happens</th></tr>
+  <tr><td><code>qa</code> or <code>staging</code></td><td>Uses the addresses of that environment. If it is not set, qa is used</td></tr>
+  <tr><td>Any other name</td><td>The run stops with an error, before any test starts</td></tr>
+</table>
+<p>The same tests run in every environment. The addresses are in each application's <code>_shared/service.config.ts</code>. Logins do not change by themselves: set variables such as <code>SHOP_USERNAME</code> to match the environment.</p>
+
+<h2>Watching the tests with noVNC</h2>
+<table>
+  <tr><th style="width:17%"></th><th>Normal run</th><th>Watch run</th></tr>
+  <tr><td>Tests</td><td>UI and API</td><td>UI only, because API tests have no browser to show</td></tr>
+  <tr><td>Browser</td><td>Hidden (headless)</td><td>Visible (headed), on a virtual screen in the container</td></tr>
+  <tr><td>Speed</td><td>Full speed</td><td>One test at a time, half a second between actions</td></tr>
+</table>
+<ol>
+  <li>Start a watch run with <code>npm run docker:watch</code>, or tick <b>WATCH</b> in Jenkins.</li>
+  <li>Open the noVNC link that is printed in the output. The tests start 15 seconds after it appears.</li>
+  <li>The screen is black between tests, and the page disconnects at the end. Both are normal.</li>
+</ol>
+<p>Only the PC that runs the container can open the link. On a laptop, <code>WATCH_DELAY</code> (seconds) and <code>SLOW_MO</code> (milliseconds) change the waiting time and the speed.</p>
+
+<h2 class="page">Running the tests in Jenkins</h2>
+<p>Open the job <b>playwright-framework</b>, click <b>Build with Parameters</b> and choose:</p>
+<table>
+  <tr><th style="width:17%">Parameter</th><th style="width:25%">Choices</th><th>What it does</th></tr>
+  <tr><td><code>TARGET</code></td><td>all, shop, warehouse</td><td>Chooses the application</td></tr>
+  <tr><td><code>TEST_ENV</code></td><td>qa, staging</td><td>Chooses the environment. The build name shows it, such as <b>#6 staging</b></td></tr>
+  <tr><td><code>BROWSERS</code></td><td>chromium, all</td><td><b>all</b> adds Firefox and WebKit</td></tr>
+  <tr><td><code>WATCH</code></td><td>on or off</td><td>Shows the UI tests live. The link is in the Console Output</td></tr>
+</table>
+<p>Each build does this:</p>
+<ol>
+  <li><b>Build image:</b> builds the Docker image from the project folder. This is quick when little has changed.</li>
+  <li><b>Test:</b> runs the tests in a container, one at a time. A failed test is retried up to twice.</li>
+  <li><b>Reports:</b> saves the test results, the Allure report and the Playwright report, also when tests fail.</li>
+</ol>
+<p>Jenkins keeps the last 10 builds. Builds start only by hand, and only one runs at a time. The job's script is stored in Jenkins, under <b>Configure</b>, and not in the project folder.</p>
+
+<h2>Reports</h2>
+<table>
+  <tr><th style="width:21%">Report</th><th>Good for</th><th style="width:35%">In Jenkins</th></tr>
+  <tr><td>Allure</td><td>Overview of a run, with its environment, steps and screenshots</td><td>The Allure icon next to the build</td></tr>
+  <tr><td>Playwright HTML</td><td>Finding out why a test failed, with its trace</td><td>Under the build's artifacts: download it to view it</td></tr>
+  <tr><td>Test results</td><td>Passed and failed tests over time</td><td>The trend chart on the job page</td></tr>
+</table>
+<p>UI tests save a screenshot every time, and a trace when they fail. <code>user-management</code> also saves videos. Allure shows the environment under Metadata: as <b>Environment</b> on the laptop, and in the build name in Jenkins.</p>
+
+<h2>GitHub Actions</h2>
+<p>The pipeline file is ready but has never run, because the project is not on GitHub yet. On each push or pull request to <code>main</code> or <code>master</code>, it will build the same image and run all tests in all three browsers. It keeps the Playwright report for 30 days.</p>
+
+<h2 class="page">Which setting is used</h2>
+<p>When the same setting is in more than one place, the lower row wins.</p>
+<table>
+  <tr><th style="width:20%">Level</th><th>Where</th><th>Example</th></tr>
+  <tr><td>1. Everything</td><td><code>use</code> in <code>playwright.config.ts</code></td><td>Trace on failure</td></tr>
+  <tr><td>2. Browser</td><td>Device settings in each UI project</td><td>Desktop Chrome window size</td></tr>
+  <tr><td>3. Application</td><td><code>_shared/service.config.ts</code></td><td>Addresses, screenshots on</td></tr>
+  <tr><td>4. Module</td><td><code>service.config.ts</code> in the module</td><td>user-management: <code>video: 'on'</code></td></tr>
+  <tr><td>5. One run</td><td>Variables <code>SCREENSHOT</code>, <code>VIDEO</code>, <code>TRACE</code></td><td><code>all</code>, <code>fail</code> or <code>off</code></td></tr>
+  <tr><td>6. Test file</td><td><code>test.use({ ... })</code> in a spec file</td><td><code>loggedIn: false</code></td></tr>
+</table>
+
+<h2>Test data</h2>
+<p>Fixtures prepare the data, so tests do not depend on each other.</p>
+<table>
+  <tr><th style="width:17%">Fixture</th><th style="width:23%">Module</th><th>What it does</th></tr>
+  <tr><td><code>newUser</code></td><td>user-management</td><td>Creates a user with a unique email, and deletes it after the test</td></tr>
+  <tr><td><code>newCart</code></td><td>shopping-cart</td><td>Creates an empty cart, and deletes it after the test</td></tr>
+  <tr><td><code>product</code></td><td>shopping-cart</td><td>Finds a product in stock through the API. Also used by UI tests</td></tr>
+</table>
+
+<h2>Changing the framework</h2>
+<table>
+  <tr><th style="width:24%">To do this</th><th>Do this</th></tr>
+  <tr><td>Add a module</td><td>Create a folder such as <code>services/shop/orders</code> with <code>pages</code>, <code>clients</code>, <code>ui</code> and <code>api</code>. In its <code>fixtures.ts</code>, import <code>test</code> from <code>../_shared/fixtures</code>. Its tests then start logged in</td></tr>
+  <tr><td>Add an application</td><td>Create a folder such as <code>services/rules</code> with its own <code>_shared</code> folder, then add modules. Add its name to <code>TARGET</code> in the Jenkins job</td></tr>
+  <tr><td>Add an environment</td><td>Add its name in <code>services/_shared/environment.ts</code>, then its addresses in each application's <code>_shared/service.config.ts</code>. Add it to <code>TEST_ENV</code> in the Jenkins job too</td></tr>
+  <tr><td>Add a variable</td><td>List it in <code>docker-compose.yml</code>, or it will not reach the container</td></tr>
+  <tr><td>Update Playwright</td><td>Change the version in <code>package.json</code> and in the <code>Dockerfile</code> together</td></tr>
+</table>
+<p>The main config finds new modules and applications by itself.</p>
+
+<h2 class="page">When something goes wrong</h2>
+<table>
+  <tr><th style="width:36%">What you see</th><th>What to do</th></tr>
+  <tr><td>Docker says it cannot connect to the Docker API</td><td>Docker Desktop is not running. Open it and wait for its engine</td></tr>
+  <tr><td><code>localhost:8080</code> does not open</td><td>Jenkins is not running. Start <code>D:\DevTools\start-jenkins.cmd</code></td></tr>
+  <tr><td>The noVNC page does not open or disconnects</td><td>It works only during a watch run. Start a new one, and open the link when it is printed</td></tr>
+  <tr><td>The noVNC screen stays black</td><td>No browser is open at that moment. If it stays black, look at the output: the tests may be failing before they open a page</td></tr>
+  <tr><td>&ldquo;The shared shop login should work&rdquo;, with 401</td><td>The shop is refusing its public demo login. This happened on 27 December 2026 and fixed itself the same day. Wait, or set <code>SHOP_USERNAME</code> and <code>SHOP_PASSWORD</code> to another account</td></tr>
+  <tr><td>&ldquo;Unknown TEST_ENV&rdquo;</td><td>The environment name is wrong. Use <code>qa</code> or <code>staging</code></td></tr>
+  <tr><td>&ldquo;Executable doesn't exist&rdquo;</td><td>The Playwright versions in <code>package.json</code> and the <code>Dockerfile</code> are different. Make them the same</td></tr>
+  <tr><td>A Jenkins build has no Allure icon</td><td>Builds 1 and 2 are older than the Allure setup. For a newer build, look for <code>[Allure]</code> in its Console Output</td></tr>
+</table>
+
+<h2>Installed tools</h2>
+<table>
+  <tr><th style="width:26%">Tool</th><th>Details</th></tr>
+  <tr><td>Playwright</td><td>1.66.1, in the project and in the Docker image</td></tr>
+  <tr><td>Docker Desktop</td><td>4.103.0 with WSL2, in <code>D:\DevTools\Docker</code>. Its data is in <code>D:\DevTools\docker-data</code></td></tr>
+  <tr><td>Jenkins</td><td>2.580.3 with Java 21, in <code>D:\DevTools\Jenkins</code>. Only this PC can open it</td></tr>
+  <tr><td>Allure</td><td>Jenkins plugin 3.1.1, set up as the tool <b>Allure</b> in Manage Jenkins, Tools</td></tr>
+</table>
+
+<h2>Not built yet</h2>
+<table>
+  <tr><th style="width:26%">Part</th><th>Why it is needed</th></tr>
+  <tr><td>Git</td><td>Saves the project's history, and lets Jenkins and GitHub use the same copy</td></tr>
+  <tr><td><code>.env</code> file</td><td>Keeps the logins for an environment in one place on the laptop</td></tr>
+  <tr><td>Real applications</td><td>Replace the public practice sites, and give qa and staging their own addresses</td></tr>
+</table>
+
+</body>
+</html>
