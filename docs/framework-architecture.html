@@ -42,7 +42,7 @@ li { margin: 3px 0; }
   <div class="row">
     <div class="box yellow"><b>Laptop</b><br><code>npm run docker:test</code></div>
     <div class="box yellow"><b>Jenkins</b><br>Build with Parameters</div>
-    <div class="box yellow"><b>GitHub Actions</b><br>Ready, not used yet</div>
+    <div class="box yellow"><b>GitHub Actions</b><br>Runs on every push</div>
   </div>
   <div class="down">&#9660; start the same container</div>
   <div class="group">
@@ -67,6 +67,7 @@ li { margin: 3px 0; }
 <table>
   <tr><th style="width:26%">What</th><th>Where</th></tr>
   <tr><td>Project</td><td><code>D:\Projects\playwright-framework</code></td></tr>
+  <tr><td>Code on GitHub</td><td><code>https://github.com/krishnaAutomation/playwright</code></td></tr>
   <tr><td>Jenkins job</td><td><code>http://localhost:8080/job/playwright-framework/</code></td></tr>
   <tr><td>Live browser (noVNC)</td><td><code>http://localhost:6080/vnc.html?autoconnect=1&amp;resize=scale</code>, during a watch run</td></tr>
   <tr><td>Allure report</td><td>The Allure icon next to a Jenkins build, or <code>npm run report</code> on the laptop</td></tr>
@@ -133,6 +134,7 @@ li { margin: 3px 0; }
   Dockerfile                 <i>the image: Playwright, browsers and noVNC</i>
   docker-compose.yml         <i>two ways to run: tests and watch</i>
   docker/run-tests.sh        <i>runs inside the container, and starts noVNC</i>
+  Jenkinsfile                <i>Jenkins pipeline</i>
   .github/workflows/         <i>GitHub Actions pipeline</i>
   docs/                      <i>this document, its HTML source and make-pdf.js</i>
   services/
@@ -215,11 +217,11 @@ li { margin: 3px 0; }
 </table>
 <p>Each build does this:</p>
 <ol>
-  <li><b>Build image:</b> builds the Docker image from the project folder. This is quick when little has changed.</li>
+  <li><b>Build image:</b> downloads the code from GitHub and builds the Docker image from it.</li>
   <li><b>Test:</b> runs the tests in a container, one at a time. A failed test is retried up to twice.</li>
   <li><b>Reports:</b> saves the test results, the Allure report and the Playwright report, also when tests fail.</li>
 </ol>
-<p>Jenkins keeps the last 10 builds. Builds start only by hand, and only one runs at a time. The job's script is stored in Jenkins, under <b>Configure</b>, and not in the project folder.</p>
+<p>Jenkins keeps the last 10 builds. Builds start only by hand, and only one runs at a time. The pipeline is the <code>Jenkinsfile</code> in the project. Jenkins tests the code on GitHub, so push your changes before you start a build.</p>
 
 <h2>Reports</h2>
 <table>
@@ -231,7 +233,8 @@ li { margin: 3px 0; }
 <p>UI tests save a screenshot every time, and a trace when they fail. <code>user-management</code> also saves videos. Allure shows the environment under Metadata: as <b>Environment</b> on the laptop, and in the build name in Jenkins.</p>
 
 <h2>GitHub Actions</h2>
-<p>The pipeline file is ready but has never run, because the project is not on GitHub yet. On each push or pull request to <code>main</code> or <code>master</code>, it will build the same image and run all tests in all three browsers. It keeps the Playwright report for 30 days.</p>
+<p>On each push or pull request to <code>main</code> or <code>master</code>, it builds the same image and runs all API tests, and the warehouse UI tests in all three browsers. It keeps the Playwright report for 30 days.</p>
+<p>The shop UI tests do not run there, because the shop's website shows a bot check to GitHub's machines. They run on the laptop and in Jenkins.</p>
 
 <h2 class="page">Which setting is used</h2>
 <p>When the same setting is in more than one place, the lower row wins.</p>
@@ -258,8 +261,8 @@ li { margin: 3px 0; }
 <table>
   <tr><th style="width:24%">To do this</th><th>Do this</th></tr>
   <tr><td>Add a module</td><td>Create a folder such as <code>services/shop/orders</code> with <code>pages</code>, <code>clients</code>, <code>ui</code> and <code>api</code>. In its <code>fixtures.ts</code>, import <code>test</code> from <code>../_shared/fixtures</code>. Its tests then start logged in</td></tr>
-  <tr><td>Add an application</td><td>Create a folder such as <code>services/rules</code> with its own <code>_shared</code> folder, then add modules. Add its name to <code>TARGET</code> in the Jenkins job</td></tr>
-  <tr><td>Add an environment</td><td>Add its name in <code>services/_shared/environment.ts</code>, then its addresses in each application's <code>_shared/service.config.ts</code>. Add it to <code>TEST_ENV</code> in the Jenkins job too</td></tr>
+  <tr><td>Add an application</td><td>Create a folder such as <code>services/rules</code> with its own <code>_shared</code> folder, then add modules. Add its name to <code>TARGET</code> in the <code>Jenkinsfile</code></td></tr>
+  <tr><td>Add an environment</td><td>Add its name in <code>services/_shared/environment.ts</code>, then its addresses in each application's <code>_shared/service.config.ts</code>. Add it to <code>TEST_ENV</code> in the <code>Jenkinsfile</code> too</td></tr>
   <tr><td>Add a variable</td><td>List it in <code>docker-compose.yml</code>, or it will not reach the container</td></tr>
   <tr><td>Update Playwright</td><td>Change the version in <code>package.json</code> and in the <code>Dockerfile</code> together</td></tr>
 </table>
@@ -272,7 +275,7 @@ li { margin: 3px 0; }
   <tr><td><code>localhost:8080</code> does not open</td><td>Jenkins is not running. Start <code>D:\DevTools\start-jenkins.cmd</code></td></tr>
   <tr><td>The noVNC page does not open or disconnects</td><td>It works only during a watch run. Start a new one, and open the link when it is printed</td></tr>
   <tr><td>The noVNC screen stays black</td><td>No browser is open at that moment. If it stays black, look at the output: the tests may be failing before they open a page</td></tr>
-  <tr><td>&ldquo;The shared shop login should work&rdquo;, with 401</td><td>The shop is refusing its public demo login. This happened on 27 December 2026 and fixed itself the same day. Wait, or set <code>SHOP_USERNAME</code> and <code>SHOP_PASSWORD</code> to another account</td></tr>
+  <tr><td>&ldquo;The shared shop login should work&rdquo;, with 401</td><td>The shop is refusing its public demo login. It happened just before 14:30 and 17:30 on 27 December 2026, probably while the shop reset its data. Wait a few minutes and run again</td></tr>
   <tr><td>&ldquo;Unknown TEST_ENV&rdquo;</td><td>The environment name is wrong. Use <code>qa</code> or <code>staging</code></td></tr>
   <tr><td>&ldquo;Executable doesn't exist&rdquo;</td><td>The Playwright versions in <code>package.json</code> and the <code>Dockerfile</code> are different. Make them the same</td></tr>
   <tr><td>A Jenkins build has no Allure icon</td><td>Builds 1 and 2 are older than the Allure setup. For a newer build, look for <code>[Allure]</code> in its Console Output</td></tr>
@@ -290,7 +293,6 @@ li { margin: 3px 0; }
 <h2>Not built yet</h2>
 <table>
   <tr><th style="width:26%">Part</th><th>Why it is needed</th></tr>
-  <tr><td>Git</td><td>Saves the project's history, and lets Jenkins and GitHub use the same copy</td></tr>
   <tr><td><code>.env</code> file</td><td>Keeps the logins for an environment in one place on the laptop</td></tr>
   <tr><td>Real applications</td><td>Replace the public practice sites, and give qa and staging their own addresses</td></tr>
 </table>
